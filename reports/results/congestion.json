@@ -1,0 +1,50 @@
+{
+  "thresholds": {
+    "low": 2178.0,
+    "high": 4529.0
+  },
+  "classes": {
+    "0": "Low",
+    "1": "Moderate",
+    "2": "Heavy"
+  },
+  "validation": {
+    "baseline": {
+      "accuracy": 0.318,
+      "f1": 0.154,
+      "weightedPrecision": 0.101,
+      "weightedRecall": 0.318
+    },
+    "logistic_regression": {
+      "accuracy": 0.813,
+      "f1": 0.812,
+      "weightedPrecision": 0.812,
+      "weightedRecall": 0.813
+    },
+    "random_forest": {
+      "accuracy": 0.937,
+      "f1": 0.937,
+      "weightedPrecision": 0.937,
+      "weightedRecall": 0.937
+    },
+    "decision_tree": {
+      "accuracy": 0.93,
+      "f1": 0.93,
+      "weightedPrecision": 0.929,
+      "weightedRecall": 0.93
+    }
+  },
+  "best": "random_forest",
+  "test": {
+    "accuracy": 0.942,
+    "f1": 0.942,
+    "weightedPrecision": 0.942,
+    "weightedRecall": 0.942
+  },
+  "baseline_test": {
+    "accuracy": 0.314,
+    "f1": 0.15,
+    "weightedPrecision": 0.098,
+    "weightedRecall": 0.314
+  }
+}
