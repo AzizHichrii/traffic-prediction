@@ -1,4 +1,16 @@
+"""
+Importance des variables du modèle de congestion.
 
+Recharge le pipeline sauvegardé et associe chaque score d'importance au nom
+de sa variable. La somme des scores vaut 1 : plus un score est grand, plus
+la variable a servi dans les décisions du modèle.
+
+Fonctionne avec un modèle à base d'arbres (Random Forest, Decision Tree) :
+LogisticRegression n'a pas d'attribut featureImportances.
+
+Lancement (après l'entraînement) :
+python -m src.interpretability.feature_importance
+"""
 import json
 from pathlib import Path
 
@@ -16,26 +28,31 @@ if __name__ == "__main__":
     spark = get_spark_session()
 
     try:
-        # Load the trained Random Forest pipeline
+        # Charge le pipeline entraîné (Random Forest)
         pipeline = PipelineModel.load(MODEL_PATH)
 
-        # Extract Random Forest model
+        # Le modèle est la dernière étape du pipeline
         rf_model = pipeline.stages[-1]
         importances = rf_model.featureImportances.toArray()
 
-        # Retrieve fitted StringIndexer models
+        # Le modèle ne connaît que des positions dans un vecteur, pas des noms.
+        # On retrouve donc les noms à partir des étapes de préparation.
+        # StringIndexer : contient la liste des catégories de chaque colonne
         indexers = {
             stage.getOutputCol(): stage
             for stage in pipeline.stages
             if isinstance(stage, StringIndexerModel)
         }
 
-        # Retrieve fitted OneHotEncoder models
+        # OneHotEncoder : contient le nombre de catégories de chaque colonne
         encoders = [
             stage for stage in pipeline.stages
             if isinstance(stage, OneHotEncoderModel)
         ]
 
+        # Pour chaque vecteur : colonne d'origine et taille. La taille est
+        # "size - 1" car OneHotEncoder retire la dernière catégorie (ici,
+        # celle réservée aux valeurs inconnues par handleInvalid="keep").
         encoder_inputs = {}
 
         for encoder in encoders:
@@ -49,21 +66,22 @@ if __name__ == "__main__":
                     size - 1,
                 )
 
-        # Retrieve VectorAssembler
+        # VectorAssembler : donne l'ordre exact des variables
         assembler = next(
             stage for stage in pipeline.stages
             if stage.__class__.__name__ == "VectorAssembler"
         )
 
-        # Reconstruct feature names in the exact model order
+        # Reconstruit les noms dans le même ordre que le modèle
         feature_names = []
 
         for col in assembler.getInputCols():
 
+            # Variable encodée : une position par catégorie (ex. holiday=None)
             if col in encoder_inputs:
                 input_col, vector_size = encoder_inputs[col]
 
-                # input_col is already the indexer's output column
+                # input_col est déjà la colonne de sortie du StringIndexer
                 indexer = indexers[input_col]
 
                 labels = indexer.labels[:vector_size]
@@ -77,17 +95,18 @@ if __name__ == "__main__":
                     ]
                 )
 
+            # Variable numérique : une seule position
             else:
                 feature_names.append(col)
 
-        # Validate feature dimensions
+        # Sécurité : il faut autant de noms que de scores
         if len(feature_names) != len(importances):
             raise ValueError(
                 f"Feature mismatch: {len(feature_names)} names "
                 f"but {len(importances)} importance scores."
             )
 
-        # Build and sort importance results
+        # Associe nom et score, puis trie du plus important au moins important
         results = [
             {
                 "feature": name,
@@ -101,7 +120,7 @@ if __name__ == "__main__":
             reverse=True,
         )
 
-        # Save JSON report
+        # Sauvegarde du résultat en JSON
         Path("reports/results").mkdir(
             parents=True,
             exist_ok=True,
@@ -124,5 +143,6 @@ if __name__ == "__main__":
             OUTPUT_PATH,
         )
 
+    # Ferme Spark même si une erreur se produit
     finally:
         spark.stop()

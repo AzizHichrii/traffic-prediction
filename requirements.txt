@@ -1,4 +1,5 @@
-pyspark==4.0.4pandas<3
+pyspark==4.0.4
+pandas<3
 pyarrow
 matplotlib
 seaborn

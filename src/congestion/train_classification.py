@@ -1,4 +1,14 @@
+"""
+Étape 10 - Classification : prédire le niveau de trafic de l'heure suivante.
 
+Trois classes : 0 = Low, 1 = Moderate, 2 = Heavy. Elles décrivent un niveau
+de volume, pas une mesure directe de la vitesse ou de la densité.
+
+GBTClassifier n'est pas utilisé : dans Spark ML, il ne gère que deux
+classes. Il est remplacé par DecisionTreeClassifier.
+
+Lancement : python -m src.congestion.train_classification
+"""
 import json
 from pathlib import Path
 
@@ -19,6 +29,9 @@ GOLD = "data/gold/traffic"
 TARGET = "target_traffic"
 LABEL = "congestion_label"
 
+# Variables d'entrée : les mêmes que pour la régression.
+# traffic_volume est le volume ACTUEL, alors que la classe est calculée à
+# partir du volume de l'heure SUIVANTE : ce n'est donc pas une fuite.
 CATS = ["holiday", "weather_main"]
 
 NUMS = [
@@ -31,6 +44,12 @@ NUMS = [
 
 
 def evaluate(pred):
+    """
+    Calcule les métriques de classification.
+
+    f1, weightedPrecision et weightedRecall sont des moyennes sur les trois
+    classes, pondérées par le nombre de lignes de chaque classe.
+    """
     return {
         m: round(
             MulticlassClassificationEvaluator(
@@ -45,6 +64,9 @@ def evaluate(pred):
 
 
 def make_pipeline(model):
+    """Construit le pipeline complet : préparation des variables + modèle."""
+    # 1. StringIndexer : texte -> numéro. "keep" évite une erreur si une
+    #    catégorie absente de l'entraînement apparaît plus tard.
     stages = [
         StringIndexer(
             inputCol=c,
@@ -54,6 +76,8 @@ def make_pipeline(model):
         for c in CATS
     ]
 
+    # 2. OneHotEncoder : numéro -> vecteur de 0 et 1, pour ne pas créer un
+    #    faux ordre entre les catégories
     stages.append(
         OneHotEncoder(
             inputCols=[f"{c}_idx" for c in CATS],
@@ -61,6 +85,8 @@ def make_pipeline(model):
         )
     )
 
+    # 3. VectorAssembler : regroupe toutes les variables dans "features"
+    #    ("skip" ignore une ligne qui contient une valeur nulle)
     stages.append(
         VectorAssembler(
             inputCols=NUMS + [f"{c}_vec" for c in CATS],
@@ -73,6 +99,13 @@ def make_pipeline(model):
 
 
 def add_congestion_label(df, low_threshold, high_threshold):
+    """
+    Crée la classe à prédire à partir du volume de l'heure suivante.
+
+    volume <= seuil bas  -> 0 (Low)
+    volume <= seuil haut -> 1 (Moderate)
+    sinon                -> 2 (Heavy)
+    """
     return df.withColumn(
         LABEL,
         F.when(F.col(TARGET) <= low_threshold, 0.0)
@@ -88,7 +121,10 @@ if __name__ == "__main__":
         "ts", F.col("date_time").cast("long")
     )
 
-    # Chronological split: 70 / 15 / 15
+    # Découpage chronologique 70 / 15 / 15.
+    # On ne mélange pas les dates : le modèle apprend sur le passé et il est
+    # évalué sur des données plus récentes, comme en situation réelle.
+    # t1 et t2 sont les dates de coupure (0.0 = calcul exact).
     t1, t2 = df.approxQuantile("ts", [0.70, 0.85], 0.0)
 
     train_raw = df.filter(F.col("ts") <= t1).cache()
@@ -104,7 +140,9 @@ if __name__ == "__main__":
         test_raw.count(),
     )
 
-    # Calculate congestion thresholds using training data only
+    # Seuils calculés sur l'entraînement seulement, pour ne pas utiliser
+    # d'information de la validation ou du test. Couper à 1/3 et 2/3 donne
+    # trois classes de taille presque égale.
     low_threshold, high_threshold = train_raw.approxQuantile(
         TARGET, [1 / 3, 2 / 3], 0.0
     )
@@ -112,6 +150,7 @@ if __name__ == "__main__":
     print("Low threshold:", low_threshold)
     print("High threshold:", high_threshold)
 
+    # Les mêmes seuils sont appliqués aux trois jeux de données
     train = add_congestion_label(
         train_raw, low_threshold, high_threshold
     ).cache()
@@ -127,6 +166,7 @@ if __name__ == "__main__":
     print("Training class distribution:")
     train.groupBy(LABEL).count().orderBy(LABEL).show()
 
+    # seed=42 : donne les mêmes résultats à chaque lancement
     models = {
         "logistic_regression": LogisticRegression(
             labelCol=LABEL,
@@ -151,7 +191,8 @@ if __name__ == "__main__":
         ),
     }
 
-    # Baseline: always predict the majority training class
+    # Baseline : toujours prédire la classe la plus fréquente de l'entraînement.
+    # Un modèle n'est utile que s'il fait mieux que cette règle simple.
     majority_class = (
         train.groupBy(LABEL)
         .count()
@@ -170,6 +211,7 @@ if __name__ == "__main__":
 
     print("baseline:", results["baseline"])
 
+    # Entraînement sur train, comparaison sur validation
     fitted = {}
 
     for name, model in models.items():
@@ -181,7 +223,8 @@ if __name__ == "__main__":
 
         print(name, results[name])
 
-    # Select the best model using validation F1
+    # Meilleur modèle = plus grand F1 sur la validation. Le test ne sert pas
+    # à choisir : il mesure seulement la performance finale.
     best = max(
         fitted,
         key=lambda n: results[n]["f1"],
@@ -199,12 +242,12 @@ if __name__ == "__main__":
     print("Baseline test:", baseline_test)
     print("Best:", best, "| Test:", test_scores)
 
-    # Save best model
+    # Sauvegarde du pipeline complet (préparation + modèle)
     fitted[best].write().overwrite().save(
         "models/congestion/best"
     )
 
-    # Save evaluation report
+    # Sauvegarde des seuils et des métriques
     Path("reports/results").mkdir(
         parents=True,
         exist_ok=True,
