@@ -11,6 +11,7 @@ import matplotlib
 # Cette ligne doit rester avant l'import de pyplot.
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import pandas as pd
 import seaborn as sns
 from pyspark.sql import functions as F
 from src.config.spark_config import get_spark_session
@@ -68,6 +69,22 @@ if __name__ == "__main__":
     weather = avg_by(df, "weather_main")
     sns.barplot(data=weather, x="avg", y="weather_main")
     save("06_weather")
+
+    # Figure 08 : trafic moyen par jour sur toute la période.
+    # asfreq("D") ajoute les jours absents : les trous restent visibles.
+    daily = (df.groupBy(F.to_date("date_time").alias("date"))
+             .agg(F.avg("traffic_volume").alias("avg")).orderBy("date").toPandas())
+    daily["date"] = pd.to_datetime(daily["date"])
+    plt.figure(figsize=(12, 4))
+    daily.set_index("date")["avg"].asfreq("D").plot(linewidth=0.7)
+    plt.ylabel("avg")
+    save("08_evolution")
+
+    # Figure 09 : dispersion du trafic pour chaque mois (médiane, quartiles)
+    monthly = df.select(F.month("date_time").alias("month"), "traffic_volume").toPandas()
+    sns.boxplot(data=monthly, x="month", y="traffic_volume")
+    save("09_boxplot_by_month")
+    print(monthly.groupby("month")["traffic_volume"].median().to_string())
 
     print(weather.to_string(index=False))
     print("Graphiques enregistrés dans", FIG)
