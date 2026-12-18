@@ -2,8 +2,11 @@
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+.pytest_cache/
+.vscode/
 data/
 models/
+logs/
 spark-warehouse/
 metastore_db/
 *.log

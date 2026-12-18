@@ -3,3 +3,8 @@ pandas<3
 pyarrow
 matplotlib
 seaborn
+plotly
+streamlit
+pytest
+psutil
+jupyter

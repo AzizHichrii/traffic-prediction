@@ -7,11 +7,11 @@ d'origine. On ajoute seulement la source et la date d'ingestion.
 Lancement : python -m src.ingestion.load_data
 """
 from pathlib import Path
-from pyspark.sql import functions as F
-from src.config.spark_config import get_spark_session
 
-RAW = "data/raw/Metro_Interstate_Traffic_Volume.csv"
-BRONZE = "data/bronze/traffic"
+from pyspark.sql import functions as F
+
+from src.config.settings import BRONZE, DATE_FORMAT, RAW
+from src.config.spark_config import get_spark_session
 
 # Types imposés à la main : plus rapide et plus sûr que de laisser Spark
 # deviner. temp est en Kelvin, rain_1h et snow_1h en mm, clouds_all en %.
@@ -20,16 +20,16 @@ clouds_all INT, weather_main STRING, weather_description STRING,
 date_time TIMESTAMP, traffic_volume INT"""
 
 
-def load_raw(spark):
+def load_raw(spark, path=RAW):
     """Lit le CSV brut et retourne un DataFrame Spark typé."""
     # Message clair si le fichier n'a pas été téléchargé
-    if not Path(RAW).exists():
-        raise FileNotFoundError(f"Fichier manquant : {RAW}")
+    if not Path(path).exists():
+        raise FileNotFoundError(f"Fichier manquant : {path}")
     # enforceSchema=False : Spark vérifie que les noms de colonnes du CSV
     # correspondent au schéma, au lieu de les ignorer
     return spark.read.csv(
-        RAW, header=True, schema=SCHEMA, enforceSchema=False,
-        timestampFormat="yyyy-MM-dd HH:mm:ss",
+        Path(path).as_posix(), header=True, schema=SCHEMA, enforceSchema=False,
+        timestampFormat=DATE_FORMAT,
     )
 
 
@@ -52,4 +52,4 @@ if __name__ == "__main__":
 
     df.show(5, truncate=False)
     df.printSchema()
-    spark.stop()
+    spark.stop()

@@ -146,5 +146,29 @@
     "f1": 0.15,
     "weightedPrecision": 0.098,
     "weightedRecall": 0.314
-  }
+  },
+  "features": [
+    "traffic_volume",
+    "traffic_lag_1",
+    "traffic_lag_2",
+    "traffic_lag_3",
+    "traffic_lag_24",
+    "rolling_mean_3",
+    "hour",
+    "day_of_week",
+    "month",
+    "is_weekend",
+    "is_rush_hour",
+    "temp",
+    "rain_1h",
+    "snow_1h",
+    "clouds_all",
+    "holiday",
+    "weather_main"
+  ],
+  "training_period": [
+    "2012-10-03 15:00:00",
+    "2017-07-22 22:00:00"
+  ],
+  "trained_at": "2026-12-18 02:43"
 }

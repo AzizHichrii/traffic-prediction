@@ -7,10 +7,10 @@ valeur physiquement impossible (48 204 lignes -> 40 575 lignes).
 Lancement : python -m src.preprocessing.clean_data
 """
 from pyspark.sql import functions as F, Window
-from src.config.spark_config import get_spark_session
 
-BRONZE = "data/bronze/traffic"
-SILVER = "data/silver/traffic"
+from src.config.settings import BRONZE, SILVER
+from src.config.spark_config import get_spark_session
+from src.utils.files import require
 
 
 def clean(df):
@@ -52,6 +52,7 @@ def clean(df):
 
 
 if __name__ == "__main__":
+    require(BRONZE, "python main.py ingest")
     spark = get_spark_session()
     bronze = spark.read.parquet(BRONZE)
     silver = clean(bronze)
@@ -63,4 +64,4 @@ if __name__ == "__main__":
     print("Bronze :", bronze.count(), "| Silver :", result.count())
     result.select("temp", "rain_1h", "snow_1h", "traffic_volume").summary("min", "max").show()
     result.select([F.sum(F.col(c).isNull().cast("int")).alias(c) for c in result.columns]).show(vertical=True)
-    spark.stop()
+    spark.stop()

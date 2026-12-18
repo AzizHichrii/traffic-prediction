@@ -3,47 +3,47 @@
     "all_test": {
       "rows": 5147,
       "real_volume_avg": 3379,
-      "predicted_volume_avg": 3368,
-      "mae": 164.2,
+      "predicted_volume_avg": 3377,
+      "mae": 149.6,
       "class_accuracy": 0.943,
-      "models_agreement": 0.981
+      "models_agreement": 0.983
     },
     "1_low_traffic_night": {
       "rows": 835,
       "real_volume_avg": 505,
       "predicted_volume_avg": 505,
-      "mae": 44.7,
+      "mae": 40.2,
       "class_accuracy": 1.0,
       "models_agreement": 1.0
     },
     "2_rush_hour": {
       "rows": 923,
       "real_volume_avg": 5599,
-      "predicted_volume_avg": 5549,
-      "mae": 248.4,
+      "predicted_volume_avg": 5571,
+      "mae": 209.6,
       "class_accuracy": 0.949,
-      "models_agreement": 0.99
+      "models_agreement": 0.984
     },
     "3_bad_weather": {
       "rows": 688,
       "real_volume_avg": 3438,
-      "predicted_volume_avg": 3454,
-      "mae": 162.5,
+      "predicted_volume_avg": 3462,
+      "mae": 147.9,
       "class_accuracy": 0.958,
-      "models_agreement": 0.98
+      "models_agreement": 0.978
     },
     "4_unusual_holiday": {
       "rows": 91,
       "real_volume_avg": 2564,
-      "predicted_volume_avg": 2586,
-      "mae": 169.8,
+      "predicted_volume_avg": 2578,
+      "mae": 166.2,
       "class_accuracy": 0.956,
       "models_agreement": 0.967
     }
   },
   "disagreements": {
-    "neighbor_classes": 96,
+    "neighbor_classes": 86,
     "low_vs_heavy": 0,
-    "avg_distance_to_threshold": 58.2
+    "avg_distance_to_threshold": 62.5
   }
 }

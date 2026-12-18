@@ -6,30 +6,157 @@
       "r2": 0.83
     },
     "linear": {
-      "mae": 395.32,
-      "rmse": 542.993,
+      "mae": 395.594,
+      "rmse": 542.903,
       "r2": 0.925
     },
     "random_forest": {
-      "mae": 177.86,
-      "rmse": 267.775,
-      "r2": 0.982
+      "mae": 163.249,
+      "rmse": 250.024,
+      "r2": 0.984
     },
     "gbt": {
-      "mae": 187.566,
-      "rmse": 278.482,
-      "r2": 0.98
+      "mae": 172.547,
+      "rmse": 265.2,
+      "r2": 0.982
     }
   },
+  "tuning": {
+    "linear": [
+      {
+        "regParam": 0.01,
+        "mae": 395.297,
+        "rmse": 543.014,
+        "r2": 0.925
+      },
+      {
+        "regParam": 0.1,
+        "mae": 395.32,
+        "rmse": 542.993,
+        "r2": 0.925
+      },
+      {
+        "regParam": 1.0,
+        "mae": 395.594,
+        "rmse": 542.903,
+        "r2": 0.925
+      }
+    ],
+    "random_forest": [
+      {
+        "maxDepth": 10,
+        "numTrees": 60,
+        "mae": 177.86,
+        "rmse": 267.775,
+        "r2": 0.982
+      },
+      {
+        "maxDepth": 10,
+        "numTrees": 100,
+        "mae": 176.754,
+        "rmse": 265.176,
+        "r2": 0.982
+      },
+      {
+        "maxDepth": 12,
+        "numTrees": 60,
+        "mae": 168.771,
+        "rmse": 257.266,
+        "r2": 0.983
+      },
+      {
+        "maxDepth": 12,
+        "numTrees": 100,
+        "mae": 166.834,
+        "rmse": 253.491,
+        "r2": 0.984
+      },
+      {
+        "maxDepth": 14,
+        "numTrees": 60,
+        "mae": 165.741,
+        "rmse": 253.89,
+        "r2": 0.984
+      },
+      {
+        "maxDepth": 14,
+        "numTrees": 100,
+        "mae": 163.249,
+        "rmse": 250.024,
+        "r2": 0.984
+      }
+    ],
+    "gbt": [
+      {
+        "maxDepth": 5,
+        "maxIter": 50,
+        "mae": 187.566,
+        "rmse": 278.482,
+        "r2": 0.98
+      },
+      {
+        "maxDepth": 5,
+        "maxIter": 100,
+        "mae": 176.467,
+        "rmse": 266.216,
+        "r2": 0.982
+      },
+      {
+        "maxDepth": 7,
+        "maxIter": 50,
+        "mae": 177.381,
+        "rmse": 269.179,
+        "r2": 0.982
+      },
+      {
+        "maxDepth": 7,
+        "maxIter": 100,
+        "mae": 172.547,
+        "rmse": 265.2,
+        "r2": 0.982
+      }
+    ]
+  },
   "best": "random_forest",
+  "best_params": {
+    "maxDepth": 14,
+    "numTrees": 100,
+    "mae": 163.249,
+    "rmse": 250.024,
+    "r2": 0.984
+  },
   "test": {
-    "mae": 164.181,
-    "rmse": 243.855,
-    "r2": 0.985
+    "mae": 149.65,
+    "rmse": 224.65,
+    "r2": 0.987
   },
   "baseline_test": {
     "mae": 591.251,
     "rmse": 817.13,
     "r2": 0.83
-  }
+  },
+  "features": [
+    "traffic_volume",
+    "traffic_lag_1",
+    "traffic_lag_2",
+    "traffic_lag_3",
+    "traffic_lag_24",
+    "rolling_mean_3",
+    "hour",
+    "day_of_week",
+    "month",
+    "is_weekend",
+    "is_rush_hour",
+    "temp",
+    "rain_1h",
+    "snow_1h",
+    "clouds_all",
+    "holiday",
+    "weather_main"
+  ],
+  "training_period": [
+    "2012-10-03 15:00:00",
+    "2017-07-22 22:00:00"
+  ],
+  "trained_at": "2026-12-18 02:40"
 }

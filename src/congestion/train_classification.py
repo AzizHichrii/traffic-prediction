@@ -9,7 +9,7 @@ classes. Il est remplacé par DecisionTreeClassifier.
 
 Lancement : python -m src.congestion.train_classification
 """
-import json
+from datetime import datetime
 from pathlib import Path
 
 import matplotlib
@@ -17,38 +17,24 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import seaborn as sns
-from pyspark.ml import Pipeline
-from pyspark.ml.evaluation import MulticlassClassificationEvaluator
-from pyspark.ml.feature import StringIndexer, OneHotEncoder, VectorAssembler
 from pyspark.ml.classification import (
+    DecisionTreeClassifier,
     LogisticRegression,
     RandomForestClassifier,
-    DecisionTreeClassifier,
 )
+from pyspark.ml.evaluation import MulticlassClassificationEvaluator
 from pyspark.ml.tuning import ParamGridBuilder
 from pyspark.sql import functions as F
 
+from src.config.settings import (
+    CATS, CLASSES, CONGESTION_MODEL, CONGESTION_REPORT, FIGURES, GOLD, LABEL,
+    NUMS, SEED, TARGET,
+)
 from src.config.spark_config import get_spark_session
+from src.utils.files import require, write_json
+from src.utils.ml import add_congestion_label, chronological_split, make_pipeline
 
-
-GOLD = "data/gold/traffic"
-TARGET = "target_traffic"
-LABEL = "congestion_label"
-CLASSES = ["Low", "Moderate", "Heavy"]  # position = numéro de la classe
-FIGURE = "reports/figures/07_confusion_matrix.png"
-
-# Variables d'entrée : les mêmes que pour la régression.
-# traffic_volume est le volume ACTUEL, alors que la classe est calculée à
-# partir du volume de l'heure SUIVANTE : ce n'est donc pas une fuite.
-CATS = ["holiday", "weather_main"]
-
-NUMS = [
-    "traffic_volume", "traffic_lag_1", "traffic_lag_2",
-    "traffic_lag_3", "traffic_lag_24", "rolling_mean_3",
-    "hour", "day_of_week", "month", "is_weekend",
-    "is_rush_hour", "temp", "rain_1h", "snow_1h",
-    "clouds_all",
-]
+FIGURE = f"{FIGURES}/07_confusion_matrix.png"
 
 
 def evaluate(pred):
@@ -131,41 +117,6 @@ def save_confusion_figure(matrix):
     plt.close()
 
 
-def make_pipeline(model):
-    """Construit le pipeline complet : préparation des variables + modèle."""
-    # 1. StringIndexer : texte -> numéro. "keep" évite une erreur si une
-    #    catégorie absente de l'entraînement apparaît plus tard.
-    stages = [
-        StringIndexer(
-            inputCol=c,
-            outputCol=f"{c}_idx",
-            handleInvalid="keep",
-        )
-        for c in CATS
-    ]
-
-    # 2. OneHotEncoder : numéro -> vecteur de 0 et 1, pour ne pas créer un
-    #    faux ordre entre les catégories
-    stages.append(
-        OneHotEncoder(
-            inputCols=[f"{c}_idx" for c in CATS],
-            outputCols=[f"{c}_vec" for c in CATS],
-        )
-    )
-
-    # 3. VectorAssembler : regroupe toutes les variables dans "features"
-    #    ("skip" ignore une ligne qui contient une valeur nulle)
-    stages.append(
-        VectorAssembler(
-            inputCols=NUMS + [f"{c}_vec" for c in CATS],
-            outputCol="features",
-            handleInvalid="skip",
-        )
-    )
-
-    return Pipeline(stages=stages + [model])
-
-
 def tune_random_forest(train, val):
     """
     Teste plusieurs réglages du Random Forest et garde le meilleur F1.
@@ -175,7 +126,7 @@ def tune_random_forest(train, val):
 
     Retourne le pipeline entraîné, ses scores et le détail de chaque essai.
     """
-    rf = RandomForestClassifier(labelCol=LABEL, featuresCol="features", seed=42)
+    rf = RandomForestClassifier(labelCol=LABEL, featuresCol="features", seed=SEED)
 
     # maxDepth : profondeur des arbres (trop grande = apprend par cœur)
     # numTrees : nombre d'arbres qui votent (plus stable, mais plus lent)
@@ -205,40 +156,12 @@ def tune_random_forest(train, val):
     return best_model, best_scores, trials
 
 
-def add_congestion_label(df, low_threshold, high_threshold):
-    """
-    Crée la classe à prédire à partir du volume de l'heure suivante.
-
-    volume <= seuil bas  -> 0 (Low)
-    volume <= seuil haut -> 1 (Moderate)
-    sinon                -> 2 (Heavy)
-    """
-    return df.withColumn(
-        LABEL,
-        F.when(F.col(TARGET) <= low_threshold, 0.0)
-        .when(F.col(TARGET) <= high_threshold, 1.0)
-        .otherwise(2.0),
-    )
-
-
 if __name__ == "__main__":
+    require(GOLD, "python main.py features")
     spark = get_spark_session()
-
-    df = spark.read.parquet(GOLD).withColumn(
-        "ts", F.col("date_time").cast("long")
+    train_raw, val_raw, test_raw = (
+        part.cache() for part in chronological_split(spark.read.parquet(GOLD))
     )
-
-    # Découpage chronologique 70 / 15 / 15.
-    # On ne mélange pas les dates : le modèle apprend sur le passé et il est
-    # évalué sur des données plus récentes, comme en situation réelle.
-    # t1 et t2 sont les dates de coupure (0.0 = calcul exact).
-    t1, t2 = df.approxQuantile("ts", [0.70, 0.85], 0.0)
-
-    train_raw = df.filter(F.col("ts") <= t1).cache()
-    val_raw = df.filter(
-        (F.col("ts") > t1) & (F.col("ts") <= t2)
-    ).cache()
-    test_raw = df.filter(F.col("ts") > t2).cache()
 
     print(
         "Train/Val/Test:",
@@ -273,7 +196,7 @@ if __name__ == "__main__":
     print("Training class distribution:")
     train.groupBy(LABEL).count().orderBy(LABEL).show()
 
-    # seed=42 : donne les mêmes résultats à chaque lancement
+    # seed fixe : donne les mêmes résultats à chaque lancement
     models = {
         "logistic_regression": LogisticRegression(
             labelCol=LABEL,
@@ -286,7 +209,7 @@ if __name__ == "__main__":
             labelCol=LABEL,
             featuresCol="features",
             maxDepth=10,
-            seed=42,
+            seed=SEED,
         ),
     }
 
@@ -365,36 +288,23 @@ if __name__ == "__main__":
         print(f"{name:10}", scores)
 
     # Sauvegarde du pipeline complet (préparation + modèle)
-    fitted[best].write().overwrite().save(
-        "models/congestion/best"
-    )
+    fitted[best].write().overwrite().save(CONGESTION_MODEL)
 
-    # Sauvegarde des seuils et des métriques
-    Path("reports/results").mkdir(
-        parents=True,
-        exist_ok=True,
-    )
-
-    Path("reports/results/congestion.json").write_text(
-        json.dumps(
-            {
-                "thresholds": {
-                    "low": low_threshold,
-                    "high": high_threshold,
-                },
-                "classes": {
-                    str(i): name for i, name in enumerate(CLASSES)
-                },
-                "validation": results,
-                "random_forest_tuning": trials,
-                "best": best,
-                "test": test_scores,
-                "test_per_class": per_class,
-                "test_confusion_matrix": matrix,
-                "baseline_test": baseline_test,
-            },
-            indent=2,
-        )
-    )
+    # Sauvegarde des seuils, des métriques et des informations d'entraînement
+    first, last = train.agg(F.min("date_time"), F.max("date_time")).first()
+    write_json(CONGESTION_REPORT, {
+        "thresholds": {"low": low_threshold, "high": high_threshold},
+        "classes": {str(i): name for i, name in enumerate(CLASSES)},
+        "validation": results,
+        "random_forest_tuning": trials,
+        "best": best,
+        "test": test_scores,
+        "test_per_class": per_class,
+        "test_confusion_matrix": matrix,
+        "baseline_test": baseline_test,
+        "features": NUMS + CATS,
+        "training_period": [str(first), str(last)],
+        "trained_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+    })
 
     spark.stop()

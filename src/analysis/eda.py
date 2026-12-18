@@ -6,6 +6,8 @@ Pandas pour tracer les graphiques dans reports/figures/.
 
 Lancement : python -m src.analysis.eda
 """
+from pathlib import Path
+
 import matplotlib
 # "Agg" : enregistre les images sans ouvrir de fenêtre.
 # Cette ligne doit rester avant l'import de pyplot.
@@ -14,16 +16,16 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 from pyspark.sql import functions as F
-from src.config.spark_config import get_spark_session
 
-SILVER = "data/silver/traffic"
-FIG = "reports/figures"
+from src.config.settings import FIGURES, SILVER
+from src.config.spark_config import get_spark_session
+from src.utils.files import require
 
 
 def save(name):
     """Enregistre le graphique en cours, puis le ferme."""
     plt.tight_layout()
-    plt.savefig(f"{FIG}/{name}.png", dpi=120)
+    plt.savefig(f"{FIGURES}/{name}.png", dpi=120)
     plt.close()
 
 
@@ -33,6 +35,8 @@ def avg_by(df, col):
 
 
 if __name__ == "__main__":
+    require(SILVER, "python main.py clean")
+    Path(FIGURES).mkdir(parents=True, exist_ok=True)
     spark = get_spark_session()
     df = (spark.read.parquet(SILVER)
           .withColumn("hour", F.hour("date_time"))
@@ -87,5 +91,5 @@ if __name__ == "__main__":
     print(monthly.groupby("month")["traffic_volume"].median().to_string())
 
     print(weather.to_string(index=False))
-    print("Graphiques enregistrés dans", FIG)
-    spark.stop()
+    print("Graphiques enregistrés dans", FIGURES)
+    spark.stop()

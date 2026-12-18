@@ -7,10 +7,10 @@ et la cible target_traffic, c'est-à-dire le volume de l'heure suivante.
 Lancement : python -m src.preprocessing.features
 """
 from pyspark.sql import functions as F, Window
-from src.config.spark_config import get_spark_session
 
-SILVER = "data/silver/traffic"
-GOLD = "data/gold/traffic"
+from src.config.settings import GOLD, LAGS, SILVER, TARGET
+from src.config.spark_config import get_spark_session
+from src.utils.files import require
 
 
 def shift(df, hours, name):
@@ -32,8 +32,13 @@ def shift(df, hours, name):
     return df.join(other, "date_time", "left")
 
 
-def build_features(df):
-    """Crée toutes les variables et retourne le DataFrame Gold."""
+def add_features(df):
+    """
+    Crée les variables d'entrée des modèles.
+
+    Utilisée pour l'entraînement ET pour le streaming : le calcul est donc
+    exactement le même dans les deux cas.
+    """
     # Variables calendaires, extraites de date_time
     df = (df
           .withColumn("hour", F.hour("date_time"))
@@ -56,18 +61,23 @@ def build_features(df):
     # rangeBetween compte en secondes : de -2 h jusqu'à maintenant. Le volume
     # actuel est connu au moment de la prédiction, ce n'est pas une fuite.
     last3 = Window.orderBy(F.col("date_time").cast("long")).rangeBetween(-2 * 3600, 0)
-    df = df.withColumn("rolling_mean_3", F.avg("traffic_volume").over(last3))
+    return df.withColumn("rolling_mean_3", F.avg("traffic_volume").over(last3))
+
+
+def build_features(df):
+    """Ajoute les variables et la cible, et retourne le DataFrame Gold."""
+    df = add_features(df)
 
     # Cible à prédire : le volume de trafic une heure plus tard
-    df = shift(df, 1, "target_traffic")
+    df = shift(df, 1, TARGET)
 
     # On retire les lignes dont un lag ou la cible manque (trous du dataset) :
     # 40 575 lignes -> 34 319 lignes
-    needed = [f"traffic_lag_{h}" for h in (1, 2, 3, 24)] + ["target_traffic"]
-    return df.dropna(subset=needed).orderBy("date_time")
+    return df.dropna(subset=LAGS + [TARGET]).orderBy("date_time")
 
 
 if __name__ == "__main__":
+    require(SILVER, "python main.py clean")
     spark = get_spark_session()
     silver = spark.read.parquet(SILVER)
     gold = build_features(silver)
@@ -80,4 +90,4 @@ if __name__ == "__main__":
     result.orderBy("date_time").select(
         "date_time", "traffic_lag_1", "traffic_volume", "target_traffic"
     ).show(5)
-    spark.stop()
+    spark.stop()

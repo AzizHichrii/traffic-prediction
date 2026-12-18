@@ -8,20 +8,16 @@ Aucun modèle n'est réentraîné ici.
 
 Lancement : python -m src.validation.validate_models
 """
-import json
-from pathlib import Path
-
 from pyspark.ml import PipelineModel
 from pyspark.sql import functions as F
 
+from src.config.settings import (
+    CONGESTION_MODEL, CONGESTION_REPORT, DATE_FORMAT, GOLD, REGRESSION_MODEL,
+    RESULTS, TARGET, TEST_PREDICTIONS,
+)
 from src.config.spark_config import get_spark_session
-
-GOLD = "data/gold/traffic"
-
-
-def to_class(col, low, high):
-    """Convertit un volume en classe (0, 1 ou 2) avec les seuils enregistrés."""
-    return F.when(F.col(col) <= low, 0).when(F.col(col) <= high, 1).otherwise(2)
+from src.utils.files import read_json, require, write_json
+from src.utils.ml import chronological_split, to_class
 
 
 def summarize(df):
@@ -46,25 +42,23 @@ def summarize(df):
 
 
 if __name__ == "__main__":
+    require(REGRESSION_MODEL, "python main.py train")
+    require(CONGESTION_MODEL, "python main.py train")
     spark = get_spark_session()
 
-    # Mêmes seuils que pendant l'entraînement
-    thresholds = json.loads(Path("reports/results/congestion.json").read_text())["thresholds"]
+    # Mêmes seuils et même jeu de test que pendant l'entraînement
+    thresholds = read_json(CONGESTION_REPORT)["thresholds"]
     low, high = thresholds["low"], thresholds["high"]
-
-    # Même jeu de test que pour l'entraînement : les 15 % les plus récents
-    df = spark.read.parquet(GOLD)
-    cut = df.select(F.col("date_time").cast("long").alias("ts")).approxQuantile("ts", [0.85], 0.0)[0]
-    test = df.filter(F.col("date_time").cast("long") > cut)
+    _, _, test = chronological_split(spark.read.parquet(GOLD))
 
     # Chaque modèle prédit séparément, puis on réunit les résultats par heure
-    volume = (PipelineModel.load("models/regression/best").transform(test)
+    volume = (PipelineModel.load(REGRESSION_MODEL).transform(test)
               .select("date_time", F.col("prediction").alias("volume_pred")))
-    level = (PipelineModel.load("models/congestion/best").transform(test)
+    level = (PipelineModel.load(CONGESTION_MODEL).transform(test)
              .select("date_time", F.col("prediction").cast("int").alias("class_pred")))
 
     pred = (test.join(volume, "date_time").join(level, "date_time")
-            .withColumn("class_real", to_class("target_traffic", low, high))
+            .withColumn("class_real", to_class(TARGET, low, high))
             .withColumn("class_from_volume", to_class("volume_pred", low, high))
             .cache())
 
@@ -98,8 +92,13 @@ if __name__ == "__main__":
 
     print("\nDisagreements:", gaps)
 
-    Path("reports/results/validation.json").write_text(json.dumps({
-        "scenarios": report, "disagreements": gaps,
-    }, indent=2))
+    # Prédictions du test, réutilisées par les graphiques et le dashboard
+    (pred.select(F.date_format("date_time", DATE_FORMAT).alias("date_time"), "hour",
+                 "day_of_week", "is_rush_hour", "weather_main",
+                 F.col(TARGET).alias("real"), F.round("volume_pred").cast("int").alias("predicted"),
+                 F.col("class_real").cast("int").alias("class_real"), "class_pred")
+     .orderBy("date_time").toPandas().to_csv(TEST_PREDICTIONS, index=False))
+
+    write_json(f"{RESULTS}/validation.json", {"scenarios": report, "disagreements": gaps})
     print("\nRapport enregistré : reports/results/validation.json")
     spark.stop()

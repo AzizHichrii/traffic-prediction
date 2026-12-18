@@ -1,0 +1,50 @@
+{
+  "all_test": {
+    "rows": 5147,
+    "mae": 149.6,
+    "rmse": 224.6,
+    "bias": 2.2,
+    "mae_percent": 4.4
+  },
+  "rush_hours": {
+    "rows": 923,
+    "mae": 209.6,
+    "rmse": 274.2,
+    "bias": 28.8,
+    "mae_percent": 3.7
+  },
+  "other_hours": {
+    "rows": 4224,
+    "mae": 136.5,
+    "rmse": 212.3,
+    "bias": -3.7,
+    "mae_percent": 4.7
+  },
+  "worst_hours": [
+    {
+      "predicted_for": "2018-05-21 13:00:00",
+      "real": 2040,
+      "predicted": 4798
+    },
+    {
+      "predicted_for": "2018-09-29 23:00:00",
+      "real": 3856,
+      "predicted": 2085
+    },
+    {
+      "predicted_for": "2018-07-01 23:00:00",
+      "real": 3078,
+      "predicted": 1308
+    },
+    {
+      "predicted_for": "2018-09-12 23:00:00",
+      "real": 2842,
+      "predicted": 1139
+    },
+    {
+      "predicted_for": "2018-05-21 15:00:00",
+      "real": 5895,
+      "predicted": 4237
+    }
+  ]
+}

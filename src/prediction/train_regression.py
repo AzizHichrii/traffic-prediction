@@ -7,23 +7,19 @@ seule fois sur le test.
 
 Lancement : python -m src.prediction.train_regression
 """
-import json
-from pathlib import Path
-from pyspark.ml import Pipeline
-from pyspark.ml.evaluation import RegressionEvaluator
-from pyspark.ml.feature import StringIndexer, OneHotEncoder, VectorAssembler
-from pyspark.ml.regression import LinearRegression, RandomForestRegressor, GBTRegressor
-from pyspark.sql import functions as F
-from src.config.spark_config import get_spark_session
+from datetime import datetime
 
-GOLD = "data/gold/traffic"
-TARGET = "target_traffic"
-# Variables d'entrée : CATS = texte (à encoder), NUMS = numériques.
-# Toutes sont connues au moment de la prédiction.
-CATS = ["holiday", "weather_main"]
-NUMS = ["traffic_volume", "traffic_lag_1", "traffic_lag_2", "traffic_lag_3",
-        "traffic_lag_24", "rolling_mean_3", "hour", "day_of_week", "month",
-        "is_weekend", "is_rush_hour", "temp", "rain_1h", "snow_1h", "clouds_all"]
+from pyspark.ml.evaluation import RegressionEvaluator
+from pyspark.ml.regression import GBTRegressor, LinearRegression, RandomForestRegressor
+from pyspark.ml.tuning import ParamGridBuilder
+from pyspark.sql import functions as F
+
+from src.config.settings import (
+    CATS, GOLD, NUMS, REGRESSION_MODEL, REGRESSION_REPORT, SEED, TARGET,
+)
+from src.config.spark_config import get_spark_session
+from src.utils.files import require, write_json
+from src.utils.ml import chronological_split, make_pipeline
 
 
 def evaluate(pred, col="prediction"):
@@ -42,46 +38,57 @@ def evaluate(pred, col="prediction"):
             for m in ("mae", "rmse", "r2")}
 
 
-def make_pipeline(model):
+def tune(model, grid, train, val):
     """
-    Construit le pipeline complet : préparation des variables + modèle.
+    Entraîne le modèle avec chaque réglage et garde le plus petit RMSE.
 
-    Le pipeline apprend ses transformations sur l'entraînement seulement et
-    les réapplique à l'identique ensuite : pas de fuite de données.
+    On compare sur la validation chronologique. CrossValidator n'est pas
+    utilisé : il mélange les dates, et le modèle verrait alors le futur.
+
+    Retourne le pipeline entraîné, ses scores et le détail de chaque essai.
     """
-    # 1. StringIndexer : texte -> numéro. "keep" évite une erreur si une
-    #    catégorie absente de l'entraînement apparaît plus tard.
-    stages = [StringIndexer(inputCol=c, outputCol=f"{c}_idx", handleInvalid="keep") for c in CATS]
-    # 2. OneHotEncoder : numéro -> vecteur de 0 et 1, pour ne pas créer un
-    #    faux ordre entre les catégories
-    stages.append(OneHotEncoder(inputCols=[f"{c}_idx" for c in CATS],
-                                outputCols=[f"{c}_vec" for c in CATS]))
-    # 3. VectorAssembler : regroupe toutes les variables dans "features"
-    #    ("skip" ignore une ligne qui contient une valeur nulle)
-    stages.append(VectorAssembler(inputCols=NUMS + [f"{c}_vec" for c in CATS],
-                                  outputCol="features", handleInvalid="skip"))
-    return Pipeline(stages=stages + [model])
+    best_model, best_scores = None, None
+    trials = []
+
+    for params in grid:
+        fitted_model = make_pipeline(model.copy(params)).fit(train)
+        scores = evaluate(fitted_model.transform(val))
+        settings = {param.name: value for param, value in params.items()}
+
+        trials.append({**settings, **scores})
+        print("  ", settings, scores, flush=True)
+
+        if best_scores is None or scores["rmse"] < best_scores["rmse"]:
+            best_model, best_scores = fitted_model, scores
+
+    return best_model, best_scores, trials
 
 
 if __name__ == "__main__":
+    require(GOLD, "python main.py features")
     spark = get_spark_session()
-    df = spark.read.parquet(GOLD).withColumn("ts", F.col("date_time").cast("long"))
-
-    # Découpage chronologique 70 / 15 / 15.
-    # On ne mélange pas les dates : le modèle apprend sur le passé et il est
-    # évalué sur des données plus récentes, comme en situation réelle.
-    # t1 et t2 sont les dates de coupure (0.0 = calcul exact).
-    t1, t2 = df.approxQuantile("ts", [0.70, 0.85], 0.0)
-    train = df.filter(F.col("ts") <= t1).cache()
-    val = df.filter((F.col("ts") > t1) & (F.col("ts") <= t2)).cache()
-    test = df.filter(F.col("ts") > t2).cache()
+    train, val, test = (part.cache() for part in chronological_split(spark.read.parquet(GOLD)))
     print("Train/Val/Test:", train.count(), val.count(), test.count())
 
-    # seed=42 : donne les mêmes résultats à chaque lancement
-    models = {
-        "linear": LinearRegression(labelCol=TARGET, regParam=0.1),
-        "random_forest": RandomForestRegressor(labelCol=TARGET, numTrees=60, maxDepth=10, seed=42),
-        "gbt": GBTRegressor(labelCol=TARGET, maxIter=50, maxDepth=5, seed=42),
+    lr = LinearRegression(labelCol=TARGET)
+    rf = RandomForestRegressor(labelCol=TARGET, seed=SEED)
+    gbt = GBTRegressor(labelCol=TARGET, seed=SEED)
+
+    # Réglages à tester pour chaque modèle
+    # regParam : régularisation (limite la taille des coefficients)
+    # maxDepth : profondeur des arbres ; numTrees / maxIter : nombre d'arbres
+    candidates = {
+        "linear": (lr, ParamGridBuilder()
+                   .addGrid(lr.regParam, [0.01, 0.1, 1.0])
+                   .build()),
+        "random_forest": (rf, ParamGridBuilder()
+                          .addGrid(rf.maxDepth, [10, 12, 14])
+                          .addGrid(rf.numTrees, [60, 100])
+                          .build()),
+        "gbt": (gbt, ParamGridBuilder()
+                .addGrid(gbt.maxDepth, [5, 7])
+                .addGrid(gbt.maxIter, [50, 100])
+                .build()),
     }
 
     # Baseline : heure suivante = heure actuelle.
@@ -90,11 +97,11 @@ if __name__ == "__main__":
     print("baseline", results["baseline"])
 
     # Entraînement sur train, comparaison sur validation
-    fitted = {}
-    for name, model in models.items():
-        fitted[name] = make_pipeline(model).fit(train)
-        results[name] = evaluate(fitted[name].transform(val))
-        print(name, results[name])
+    fitted, tuning = {}, {}
+    for name, (model, grid) in candidates.items():
+        print(name, "tuning:")
+        fitted[name], results[name], tuning[name] = tune(model, grid, train, val)
+        print(name, "best:", results[name])
 
     # Meilleur modèle = plus petit RMSE sur la validation. Le test ne sert pas
     # à choisir : il mesure seulement la performance finale.
@@ -105,10 +112,14 @@ if __name__ == "__main__":
     print("Best:", best, "| Test:", test_scores)
 
     # Sauvegarde du pipeline complet (préparation + modèle) et des métriques
-    fitted[best].write().overwrite().save("models/regression/best")
-    Path("reports/results").mkdir(parents=True, exist_ok=True)
-    Path("reports/results/regression.json").write_text(json.dumps({
-        "validation": results, "best": best,
+    fitted[best].write().overwrite().save(REGRESSION_MODEL)
+    first, last = train.agg(F.min("date_time"), F.max("date_time")).first()
+    write_json(REGRESSION_REPORT, {
+        "validation": results, "tuning": tuning, "best": best,
+        "best_params": min(tuning[best], key=lambda t: t["rmse"]),
         "test": test_scores, "baseline_test": baseline_test,
-    }, indent=2))
+        "features": NUMS + CATS,
+        "training_period": [str(first), str(last)],
+        "trained_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+    })
     spark.stop()

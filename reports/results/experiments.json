@@ -1,0 +1,78 @@
+{
+  "E1_regression_history": {
+    "without_history": {
+      "mae": 262.469,
+      "rmse": 386.73,
+      "r2": 0.962
+    },
+    "with_history": {
+      "mae": 149.65,
+      "rmse": 224.65,
+      "r2": 0.987
+    }
+  },
+  "E2_regression_models": {
+    "baseline": {
+      "mae": 589.755,
+      "rmse": 817.018,
+      "r2": 0.83
+    },
+    "linear": {
+      "mae": 395.594,
+      "rmse": 542.903,
+      "r2": 0.925
+    },
+    "random_forest": {
+      "mae": 163.249,
+      "rmse": 250.024,
+      "r2": 0.984
+    },
+    "gbt": {
+      "mae": 172.547,
+      "rmse": 265.2,
+      "r2": 0.982
+    }
+  },
+  "E3_classification_history": {
+    "without_history": {
+      "accuracy": 0.888,
+      "f1": 0.889,
+      "weightedPrecision": 0.89,
+      "weightedRecall": 0.888,
+      "heavy_recall": 0.905
+    },
+    "with_history": {
+      "accuracy": 0.943,
+      "f1": 0.943,
+      "weightedPrecision": 0.943,
+      "weightedRecall": 0.943,
+      "heavy_recall": 0.947
+    }
+  },
+  "E4_classification_models": {
+    "baseline": {
+      "accuracy": 0.318,
+      "f1": 0.154,
+      "weightedPrecision": 0.101,
+      "weightedRecall": 0.318
+    },
+    "logistic_regression": {
+      "accuracy": 0.813,
+      "f1": 0.812,
+      "weightedPrecision": 0.812,
+      "weightedRecall": 0.813
+    },
+    "decision_tree": {
+      "accuracy": 0.93,
+      "f1": 0.93,
+      "weightedPrecision": 0.929,
+      "weightedRecall": 0.93
+    },
+    "random_forest": {
+      "accuracy": 0.94,
+      "f1": 0.94,
+      "weightedPrecision": 0.94,
+      "weightedRecall": 0.94
+    }
+  }
+}

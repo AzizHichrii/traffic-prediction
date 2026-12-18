@@ -1,0 +1,150 @@
+[
+  {
+    "feature": "traffic_volume",
+    "importance": 0.362988
+  },
+  {
+    "feature": "traffic_lag_24",
+    "importance": 0.178149
+  },
+  {
+    "feature": "hour",
+    "importance": 0.153786
+  },
+  {
+    "feature": "rolling_mean_3",
+    "importance": 0.110948
+  },
+  {
+    "feature": "traffic_lag_1",
+    "importance": 0.056826
+  },
+  {
+    "feature": "traffic_lag_3",
+    "importance": 0.046233
+  },
+  {
+    "feature": "traffic_lag_2",
+    "importance": 0.044249
+  },
+  {
+    "feature": "is_rush_hour",
+    "importance": 0.021078
+  },
+  {
+    "feature": "day_of_week",
+    "importance": 0.013652
+  },
+  {
+    "feature": "is_weekend",
+    "importance": 0.005443
+  },
+  {
+    "feature": "temp",
+    "importance": 0.001917
+  },
+  {
+    "feature": "month",
+    "importance": 0.001462
+  },
+  {
+    "feature": "clouds_all",
+    "importance": 0.000856
+  },
+  {
+    "feature": "holiday=None",
+    "importance": 0.000724
+  },
+  {
+    "feature": "weather_main=Clouds",
+    "importance": 0.000233
+  },
+  {
+    "feature": "weather_main=Clear",
+    "importance": 0.00022
+  },
+  {
+    "feature": "weather_main=Mist",
+    "importance": 0.000162
+  },
+  {
+    "feature": "rain_1h",
+    "importance": 0.000157
+  },
+  {
+    "feature": "weather_main=Snow",
+    "importance": 0.000133
+  },
+  {
+    "feature": "weather_main=Rain",
+    "importance": 0.000131
+  },
+  {
+    "feature": "weather_main=Drizzle",
+    "importance": 0.000107
+  },
+  {
+    "feature": "weather_main=Fog",
+    "importance": 8.7e-05
+  },
+  {
+    "feature": "weather_main=Haze",
+    "importance": 8.2e-05
+  },
+  {
+    "feature": "holiday=Independence Day",
+    "importance": 6.5e-05
+  },
+  {
+    "feature": "holiday=Christmas Day",
+    "importance": 5e-05
+  },
+  {
+    "feature": "holiday=Veterans Day",
+    "importance": 4.3e-05
+  },
+  {
+    "feature": "holiday=Memorial Day",
+    "importance": 4e-05
+  },
+  {
+    "feature": "holiday=New Years Day",
+    "importance": 4e-05
+  },
+  {
+    "feature": "holiday=Washingtons Birthday",
+    "importance": 3.6e-05
+  },
+  {
+    "feature": "holiday=Thanksgiving Day",
+    "importance": 2.9e-05
+  },
+  {
+    "feature": "holiday=State Fair",
+    "importance": 2.2e-05
+  },
+  {
+    "feature": "weather_main=Thunderstorm",
+    "importance": 1.5e-05
+  },
+  {
+    "feature": "holiday=Labor Day",
+    "importance": 1.4e-05
+  },
+  {
+    "feature": "holiday=Martin Luther King Jr Day",
+    "importance": 1e-05
+  },
+  {
+    "feature": "snow_1h",
+    "importance": 8e-06
+  },
+  {
+    "feature": "holiday=Columbus Day",
+    "importance": 5e-06
+  },
+  {
+    "feature": "weather_main=Squall",
+    "importance": 0.0
+  }
+]
