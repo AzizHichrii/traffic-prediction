@@ -12,6 +12,11 @@ Lancement : python -m src.congestion.train_classification
 import json
 from pathlib import Path
 
+import matplotlib
+# "Agg" : enregistre les images sans ouvrir de fenêtre
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import seaborn as sns
 from pyspark.ml import Pipeline
 from pyspark.ml.evaluation import MulticlassClassificationEvaluator
 from pyspark.ml.feature import StringIndexer, OneHotEncoder, VectorAssembler
@@ -20,6 +25,7 @@ from pyspark.ml.classification import (
     RandomForestClassifier,
     DecisionTreeClassifier,
 )
+from pyspark.ml.tuning import ParamGridBuilder
 from pyspark.sql import functions as F
 
 from src.config.spark_config import get_spark_session
@@ -28,6 +34,8 @@ from src.config.spark_config import get_spark_session
 GOLD = "data/gold/traffic"
 TARGET = "target_traffic"
 LABEL = "congestion_label"
+CLASSES = ["Low", "Moderate", "Heavy"]  # position = numéro de la classe
+FIGURE = "reports/figures/07_confusion_matrix.png"
 
 # Variables d'entrée : les mêmes que pour la régression.
 # traffic_volume est le volume ACTUEL, alors que la classe est calculée à
@@ -63,6 +71,66 @@ def evaluate(pred):
     }
 
 
+def confusion_matrix(pred):
+    """
+    Compte les prédictions pour chaque couple (classe réelle, classe prédite).
+
+    Lignes = classes réelles, colonnes = classes prédites. La diagonale
+    contient les prédictions correctes.
+    """
+    matrix = [[0, 0, 0] for _ in CLASSES]
+
+    for row in pred.groupBy(LABEL, "prediction").count().collect():
+        matrix[int(row[LABEL])][int(row["prediction"])] = row["count"]
+
+    return matrix
+
+
+def class_metrics(matrix):
+    """
+    Calcule precision, recall et F1 pour chaque classe.
+
+    - recall    : part des vrais cas de la classe que le modèle a trouvés
+    - precision : part des prédictions de la classe qui sont correctes
+    """
+    metrics = {}
+
+    for i, name in enumerate(CLASSES):
+        correct = matrix[i][i]
+        actual = sum(matrix[i])
+        predicted = sum(row[i] for row in matrix)
+
+        # "if ... else 0.0" évite une division par zéro
+        recall = correct / actual if actual else 0.0
+        precision = correct / predicted if predicted else 0.0
+        total = precision + recall
+        f1 = 2 * precision * recall / total if total else 0.0
+
+        metrics[name] = {
+            "precision": round(precision, 3),
+            "recall": round(recall, 3),
+            "f1": round(f1, 3),
+        }
+
+    return metrics
+
+
+def save_confusion_figure(matrix):
+    """Enregistre la matrice de confusion sous forme d'image."""
+    Path(FIGURE).parent.mkdir(parents=True, exist_ok=True)
+
+    sns.heatmap(
+        matrix, annot=True, fmt="d", cmap="Blues",
+        xticklabels=CLASSES, yticklabels=CLASSES,
+    )
+    plt.xlabel("Classe prédite")
+    plt.ylabel("Classe réelle")
+    plt.title("Matrice de confusion (test)")
+    plt.tight_layout()
+    plt.savefig(FIGURE, dpi=120)
+    plt.close()
+
+
 def make_pipeline(model):
     """Construit le pipeline complet : préparation des variables + modèle."""
     # 1. StringIndexer : texte -> numéro. "keep" évite une erreur si une
@@ -96,6 +164,45 @@ def make_pipeline(model):
     )
 
     return Pipeline(stages=stages + [model])
+
+
+def tune_random_forest(train, val):
+    """
+    Teste plusieurs réglages du Random Forest et garde le meilleur F1.
+
+    On compare sur la validation chronologique. CrossValidator n'est pas
+    utilisé : il mélange les dates, et le modèle verrait alors le futur.
+
+    Retourne le pipeline entraîné, ses scores et le détail de chaque essai.
+    """
+    rf = RandomForestClassifier(labelCol=LABEL, featuresCol="features", seed=42)
+
+    # maxDepth : profondeur des arbres (trop grande = apprend par cœur)
+    # numTrees : nombre d'arbres qui votent (plus stable, mais plus lent)
+    grid = (
+        ParamGridBuilder()
+        .addGrid(rf.maxDepth, [8, 10, 12, 14])
+        .addGrid(rf.numTrees, [60, 100])
+        .build()
+    )
+
+    best_model, best_scores = None, None
+    trials = []
+
+    for params in grid:
+        model = make_pipeline(rf.copy(params)).fit(train)
+        scores = evaluate(model.transform(val))
+        settings = {param.name: value for param, value in params.items()}
+
+        trials.append({**settings, **scores})
+        print("  RF", settings, "| F1:", scores["f1"])
+
+        # ">" strict : à score égal, on garde le premier réglage essayé,
+        # qui est le plus simple
+        if best_scores is None or scores["f1"] > best_scores["f1"]:
+            best_model, best_scores = model, scores
+
+    return best_model, best_scores, trials
 
 
 def add_congestion_label(df, low_threshold, high_threshold):
@@ -175,14 +282,6 @@ if __name__ == "__main__":
             regParam=0.1,
         ),
 
-        "random_forest": RandomForestClassifier(
-            labelCol=LABEL,
-            featuresCol="features",
-            numTrees=60,
-            maxDepth=10,
-            seed=42,
-        ),
-
         "decision_tree": DecisionTreeClassifier(
             labelCol=LABEL,
             featuresCol="features",
@@ -223,6 +322,13 @@ if __name__ == "__main__":
 
         print(name, results[name])
 
+    # Random Forest : on teste plusieurs réglages et on garde le meilleur
+    print("Random Forest tuning:")
+    fitted["random_forest"], results["random_forest"], trials = (
+        tune_random_forest(train, val)
+    )
+    print("random_forest", results["random_forest"])
+
     # Meilleur modèle = plus grand F1 sur la validation. Le test ne sert pas
     # à choisir : il mesure seulement la performance finale.
     best = max(
@@ -230,7 +336,14 @@ if __name__ == "__main__":
         key=lambda n: results[n]["f1"],
     )
 
-    test_scores = evaluate(fitted[best].transform(test))
+    test_pred = fitted[best].transform(test).cache()
+    test_scores = evaluate(test_pred)
+
+    # Détail par classe : une bonne moyenne peut cacher une classe faible.
+    # Le recall de Heavy est le plus important (détecter le trafic élevé).
+    matrix = confusion_matrix(test_pred)
+    per_class = class_metrics(matrix)
+    save_confusion_figure(matrix)
 
     baseline_test = evaluate(
         test.withColumn(
@@ -241,6 +354,15 @@ if __name__ == "__main__":
 
     print("Baseline test:", baseline_test)
     print("Best:", best, "| Test:", test_scores)
+
+    print("\nConfusion matrix (rows = actual, columns = predicted):")
+    print(f"{'':10}" + "".join(f"{name:>10}" for name in CLASSES))
+    for name, row in zip(CLASSES, matrix):
+        print(f"{name:10}" + "".join(f"{n:>10}" for n in row))
+
+    print("\nMetrics per class:")
+    for name, scores in per_class.items():
+        print(f"{name:10}", scores)
 
     # Sauvegarde du pipeline complet (préparation + modèle)
     fitted[best].write().overwrite().save(
@@ -261,13 +383,14 @@ if __name__ == "__main__":
                     "high": high_threshold,
                 },
                 "classes": {
-                    "0": "Low",
-                    "1": "Moderate",
-                    "2": "Heavy",
+                    str(i): name for i, name in enumerate(CLASSES)
                 },
                 "validation": results,
+                "random_forest_tuning": trials,
                 "best": best,
                 "test": test_scores,
+                "test_per_class": per_class,
+                "test_confusion_matrix": matrix,
                 "baseline_test": baseline_test,
             },
             indent=2,

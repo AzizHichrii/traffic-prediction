@@ -21,26 +21,126 @@
       "weightedPrecision": 0.812,
       "weightedRecall": 0.813
     },
-    "random_forest": {
-      "accuracy": 0.937,
-      "f1": 0.937,
-      "weightedPrecision": 0.937,
-      "weightedRecall": 0.937
-    },
     "decision_tree": {
       "accuracy": 0.93,
       "f1": 0.93,
       "weightedPrecision": 0.929,
       "weightedRecall": 0.93
+    },
+    "random_forest": {
+      "accuracy": 0.94,
+      "f1": 0.94,
+      "weightedPrecision": 0.94,
+      "weightedRecall": 0.94
     }
   },
+  "random_forest_tuning": [
+    {
+      "maxDepth": 8,
+      "numTrees": 60,
+      "accuracy": 0.931,
+      "f1": 0.931,
+      "weightedPrecision": 0.931,
+      "weightedRecall": 0.931
+    },
+    {
+      "maxDepth": 8,
+      "numTrees": 100,
+      "accuracy": 0.93,
+      "f1": 0.93,
+      "weightedPrecision": 0.93,
+      "weightedRecall": 0.93
+    },
+    {
+      "maxDepth": 10,
+      "numTrees": 60,
+      "accuracy": 0.937,
+      "f1": 0.937,
+      "weightedPrecision": 0.937,
+      "weightedRecall": 0.937
+    },
+    {
+      "maxDepth": 10,
+      "numTrees": 100,
+      "accuracy": 0.937,
+      "f1": 0.937,
+      "weightedPrecision": 0.937,
+      "weightedRecall": 0.937
+    },
+    {
+      "maxDepth": 12,
+      "numTrees": 60,
+      "accuracy": 0.939,
+      "f1": 0.939,
+      "weightedPrecision": 0.939,
+      "weightedRecall": 0.939
+    },
+    {
+      "maxDepth": 12,
+      "numTrees": 100,
+      "accuracy": 0.94,
+      "f1": 0.94,
+      "weightedPrecision": 0.94,
+      "weightedRecall": 0.94
+    },
+    {
+      "maxDepth": 14,
+      "numTrees": 60,
+      "accuracy": 0.939,
+      "f1": 0.939,
+      "weightedPrecision": 0.939,
+      "weightedRecall": 0.939
+    },
+    {
+      "maxDepth": 14,
+      "numTrees": 100,
+      "accuracy": 0.94,
+      "f1": 0.94,
+      "weightedPrecision": 0.94,
+      "weightedRecall": 0.94
+    }
+  ],
   "best": "random_forest",
   "test": {
-    "accuracy": 0.942,
-    "f1": 0.942,
-    "weightedPrecision": 0.942,
-    "weightedRecall": 0.942
+    "accuracy": 0.943,
+    "f1": 0.943,
+    "weightedPrecision": 0.943,
+    "weightedRecall": 0.943
   },
+  "test_per_class": {
+    "Low": {
+      "precision": 0.97,
+      "recall": 0.969,
+      "f1": 0.969
+    },
+    "Moderate": {
+      "precision": 0.906,
+      "recall": 0.913,
+      "f1": 0.91
+    },
+    "Heavy": {
+      "precision": 0.951,
+      "recall": 0.947,
+      "f1": 0.949
+    }
+  },
+  "test_confusion_matrix": [
+    [
+      1554,
+      49,
+      1
+    ],
+    [
+      48,
+      1473,
+      93
+    ],
+    [
+      0,
+      103,
+      1826
+    ]
+  ],
   "baseline_test": {
     "accuracy": 0.314,
     "f1": 0.15,

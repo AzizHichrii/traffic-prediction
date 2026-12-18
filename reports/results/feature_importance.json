@@ -1,147 +1,147 @@
 [
   {
     "feature": "traffic_volume",
-    "importance": 0.254075
+    "importance": 0.249107
   },
   {
     "feature": "hour",
-    "importance": 0.173372
+    "importance": 0.181299
   },
   {
     "feature": "traffic_lag_24",
-    "importance": 0.136276
+    "importance": 0.129025
   },
   {
     "feature": "rolling_mean_3",
-    "importance": 0.125831
+    "importance": 0.124858
   },
   {
     "feature": "traffic_lag_1",
-    "importance": 0.078866
+    "importance": 0.075667
   },
   {
     "feature": "traffic_lag_2",
-    "importance": 0.073692
+    "importance": 0.066471
   },
   {
     "feature": "traffic_lag_3",
-    "importance": 0.055806
+    "importance": 0.065236
   },
   {
     "feature": "day_of_week",
-    "importance": 0.029882
-  },
-  {
-    "feature": "is_weekend",
-    "importance": 0.028447
+    "importance": 0.028807
   },
   {
     "feature": "is_rush_hour",
-    "importance": 0.023344
+    "importance": 0.0245
+  },
+  {
+    "feature": "is_weekend",
+    "importance": 0.023398
   },
   {
     "feature": "temp",
-    "importance": 0.006395
+    "importance": 0.009376
   },
   {
     "feature": "month",
-    "importance": 0.0037
-  },
-  {
-    "feature": "holiday=None",
-    "importance": 0.002378
+    "importance": 0.006652
   },
   {
     "feature": "clouds_all",
-    "importance": 0.002341
+    "importance": 0.004631
+  },
+  {
+    "feature": "holiday=None",
+    "importance": 0.002152
   },
   {
     "feature": "weather_main=Clouds",
-    "importance": 0.000594
-  },
-  {
-    "feature": "holiday=Independence Day",
-    "importance": 0.000546
-  },
-  {
-    "feature": "rain_1h",
-    "importance": 0.000508
+    "importance": 0.001184
   },
   {
     "feature": "weather_main=Clear",
-    "importance": 0.000468
+    "importance": 0.000931
+  },
+  {
+    "feature": "rain_1h",
+    "importance": 0.000919
   },
   {
     "feature": "weather_main=Mist",
-    "importance": 0.00043
+    "importance": 0.000792
   },
   {
     "feature": "weather_main=Rain",
-    "importance": 0.000375
+    "importance": 0.000652
   },
   {
     "feature": "weather_main=Haze",
-    "importance": 0.000358
-  },
-  {
-    "feature": "weather_main=Fog",
-    "importance": 0.000268
+    "importance": 0.000591
   },
   {
     "feature": "weather_main=Snow",
-    "importance": 0.000258
+    "importance": 0.000522
+  },
+  {
+    "feature": "holiday=Independence Day",
+    "importance": 0.000507
   },
   {
     "feature": "weather_main=Drizzle",
-    "importance": 0.000239
+    "importance": 0.000461
   },
   {
-    "feature": "holiday=Christmas Day",
-    "importance": 0.000236
-  },
-  {
-    "feature": "holiday=Memorial Day",
-    "importance": 0.000196
+    "feature": "weather_main=Fog",
+    "importance": 0.000363
   },
   {
     "feature": "holiday=Washingtons Birthday",
-    "importance": 0.000148
+    "importance": 0.00025
   },
   {
-    "feature": "holiday=State Fair",
-    "importance": 0.000145
+    "feature": "holiday=Christmas Day",
+    "importance": 0.00023
   },
   {
-    "feature": "holiday=New Years Day",
-    "importance": 0.000145
-  },
-  {
-    "feature": "holiday=Martin Luther King Jr Day",
-    "importance": 0.000139
-  },
-  {
-    "feature": "holiday=Labor Day",
-    "importance": 0.000122
+    "feature": "holiday=Memorial Day",
+    "importance": 0.000226
   },
   {
     "feature": "weather_main=Thunderstorm",
-    "importance": 0.000118
+    "importance": 0.000192
+  },
+  {
+    "feature": "holiday=New Years Day",
+    "importance": 0.00017
+  },
+  {
+    "feature": "holiday=Thanksgiving Day",
+    "importance": 0.000155
+  },
+  {
+    "feature": "holiday=Martin Luther King Jr Day",
+    "importance": 0.000149
   },
   {
     "feature": "holiday=Veterans Day",
+    "importance": 0.000146
+  },
+  {
+    "feature": "holiday=Labor Day",
+    "importance": 0.000132
+  },
+  {
+    "feature": "holiday=State Fair",
     "importance": 0.000105
   },
   {
     "feature": "holiday=Columbus Day",
-    "importance": 9.8e-05
-  },
-  {
-    "feature": "holiday=Thanksgiving Day",
-    "importance": 6.3e-05
+    "importance": 8.2e-05
   },
   {
     "feature": "snow_1h",
-    "importance": 3.3e-05
+    "importance": 6e-05
   },
   {
     "feature": "weather_main=Squall",
